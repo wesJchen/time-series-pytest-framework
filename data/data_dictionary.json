@@ -1,0 +1,72 @@
+{
+  "dataset": "events",
+  "description": "Time-series event stream landing in the raw layer. Each row is a single event keyed by (event_id, event_ts).",
+  "partition_column": "event_date",
+  "partition_format": "event_date=YYYY-MM-DD",
+  "columns": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "nullable": false,
+      "description": "Unique event identifier (UUID)."
+    },
+    {
+      "name": "event_ts",
+      "type": "timestamp",
+      "nullable": false,
+      "description": "Event time (UTC). Used for time-series ordering and windowing."
+    },
+    {
+      "name": "event_date",
+      "type": "date",
+      "nullable": false,
+      "description": "Partition date derived from event_ts (UTC). Must match the partition path."
+    },
+    {
+      "name": "source_system",
+      "type": "string",
+      "nullable": false,
+      "description": "Originating system code.",
+      "accepted_values": ["web", "mobile", "api", "iot"]
+    },
+    {
+      "name": "event_type",
+      "type": "string",
+      "nullable": false,
+      "description": "Type of event.",
+      "accepted_values": ["page_view", "click", "purchase", "signup", "heartbeat"]
+    },
+    {
+      "name": "user_id",
+      "type": "string",
+      "nullable": true,
+      "description": "Anonymous user identifier. May be null for anonymous/system events."
+    },
+    {
+      "name": "value",
+      "type": "float",
+      "nullable": true,
+      "description": "Monetary/metric value associated with the event.",
+      "min": 0.0,
+      "max": 1000000.0
+    },
+    {
+      "name": "country_code",
+      "type": "string",
+      "nullable": true,
+      "description": "ISO-3166 alpha-2 country code.",
+      "accepted_values": ["US", "GB", "DE", "FR", "JP", "IN", "BR", "CA", "AU", "NL"]
+    },
+    {
+      "name": "ingested_at",
+      "type": "timestamp",
+      "nullable": false,
+      "description": "Ingestion time (UTC). Should be >= event_ts and within a bounded lag."
+    }
+  ],
+  "grain": ["event_id", "event_ts"],
+  "business_rules": {
+    "ingestion_lag_max_hours": 48,
+    "value_non_negative_when_present": true
+  }
+}

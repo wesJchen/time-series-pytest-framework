@@ -1,0 +1,39 @@
+[project]
+name = "time-series-analysis"
+version = "0.1.0"
+description = "QA test automation framework for a time-series data warehouse pipeline (cloud storage + raw table validation), runnable in GitHub Actions."
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "pandas>=3.1.2",
+    "psycopg[binary]>=3.3.9",
+    "pyarrow>=26.0.1",
+    "pytest>=9.2.0",
+    "pytest-xdist>=3.8.0",
+    "python-dotenv>=1.2.4",
+]
+
+[project.optional-dependencies]
+s3 = [
+    "boto3>=1.44.17",
+]
+gcs = [
+    "google-cloud-storage>=3.17.2",
+]
+azure = [
+    "azure-storage-blob>=12.31.1",
+]
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]

@@ -1,0 +1,22 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Env / secrets
+.env
+.env.local
+
+# Generated data lake (synthetic parquet partitions)
+data/raw_lake/
+
+# Pytest / coverage
+.pytest_cache/
+.coverage
+htmlcov/

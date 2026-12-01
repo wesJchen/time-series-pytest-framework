@@ -1,0 +1,94 @@
+name: Time-Series DW QA Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      event_dates:
+        description: "Comma-separated event dates (YYYY-MM-DD). Empty = auto (last 3 days)."
+        required: false
+        default: ""
+      rows_per_partition:
+        description: "Rows per synthetic partition"
+        required: false
+        default: "1000"
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: timeseries_dw
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Warehouse
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: timeseries_dw
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      # Cloud storage: local backend writes to data/raw_lake in the runner
+      CLOUD_STORAGE_BACKEND: local
+      CLOUD_STORAGE_BUCKET: raw-lake
+      CLOUD_STORAGE_LOCAL_DIR: data/raw_lake
+      DATASET: events
+      PYTEST_WORKERS: auto
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync
+
+      - name: Generate synthetic time-series partitions
+        run: |
+          DATES="${{ github.event.inputs.event_dates }}"
+          ROWS="${{ github.event.inputs.rows_per_partition || '1000' }}"
+          if [ -n "$DATES" ]; then
+            uv run python -m src.generate_synthetic_data --dates "$DATES" --rows-per-partition "$ROWS"
+          else
+            uv run python -m src.generate_synthetic_data --rows-per-partition "$ROWS"
+          fi
+
+      - name: Ensure raw schema
+        run: uv run python -c "from src.warehouse import ensure_schema; ensure_schema()"
+
+      - name: Ingest Parquet partitions into raw.events
+        run: uv run python -m src.ingest_to_raw
+
+      - name: Run QA test suite
+        run: uv run python -m pytest tests -v -n "$PYTEST_WORKERS"
+
+      - name: Upload test artifacts (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-artifacts
+          path: |
+            data/raw_lake/
+          if-no-files-found: ignore
