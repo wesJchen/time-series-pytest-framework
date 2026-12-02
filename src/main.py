@@ -3,13 +3,15 @@
 Subcommands:
     generate   Generate synthetic Parquet partitions in cloud storage.
     ingest     Load Parquet partitions into the raw warehouse tables.
-    test       Run the pytest QA suite.
-    all        generate -> ingest -> test (full pipeline smoke run).
+    test       Run the pytest QA suite (writes structured JSON log).
+    report     Generate an HTML report from the test results log.
+    all        generate -> ingest -> test -> report (full pipeline smoke run).
 
 Usage:
     uv run python -m src.main generate --dates 2024-01-01,2024-01-02
     uv run python -m src.main ingest
     uv run python -m src.main test
+    uv run python -m src.main report
     uv run python -m src.main all
 """
 
@@ -40,7 +42,9 @@ def main() -> int:
 
     sub.add_parser("test", help="Run the pytest QA suite.")
 
-    all_parser = sub.add_parser("all", help="Run generate -> ingest -> test.")
+    sub.add_parser("report", help="Generate HTML report from test results.")
+
+    all_parser = sub.add_parser("all", help="Run generate -> ingest -> test -> report.")
     all_parser.add_argument("--dates", type=str, default="", help="Comma-separated dates for generate.")
     all_parser.add_argument("--rows-per-partition", type=int, default=1000)
 
@@ -67,6 +71,8 @@ def main() -> int:
         return _run(cmd)
     if args.command == "test":
         return _run([py, "-m", "pytest", "tests", "-v"])
+    if args.command == "report":
+        return _run([py, "-m", "src.reporting.html_report"])
     if args.command == "all":
         gen_cmd = [py, "-m", "src.generate_synthetic_data"]
         if args.dates:
@@ -76,7 +82,10 @@ def main() -> int:
             return 1
         if _run([py, "-m", "src.ingest_to_raw"]) != 0:
             return 1
-        return _run([py, "-m", "pytest", "tests", "-v"])
+        rc = _run([py, "-m", "pytest", "tests", "-v"])
+        # Generate HTML report regardless of test outcome.
+        _run([py, "-m", "src.reporting.html_report"])
+        return rc
     return 2
 
 

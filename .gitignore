@@ -20,3 +20,6 @@ data/raw_lake/
 .pytest_cache/
 .coverage
 htmlcov/
+
+# Test reports (generated HTML + JSONL logs)
+reports/

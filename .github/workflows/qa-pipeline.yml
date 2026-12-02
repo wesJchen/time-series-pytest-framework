@@ -82,13 +82,41 @@ jobs:
         run: uv run python -m src.ingest_to_raw
 
       - name: Run QA test suite
+        id: tests
         run: uv run python -m pytest tests -v -n "$PYTEST_WORKERS"
+        continue-on-error: true
 
-      - name: Upload test artifacts (on failure)
-        if: failure()
+      - name: Generate HTML report
+        if: always()
+        run: uv run python -m src.reporting.html_report
+
+      - name: Upload HTML report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-artifacts
+          name: qa-html-report
+          path: reports/report.html
+          if-no-files-found: warn
+
+      - name: Upload JSON test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-test-log
+          path: |
+            reports/test_results.jsonl
+            reports/summary.json
+          if-no-files-found: warn
+
+      - name: Upload test artifacts (on failure)
+        if: failure() || steps.tests.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-data-lake
           path: |
             data/raw_lake/
           if-no-files-found: ignore
+
+      - name: Fail workflow if tests failed
+        if: steps.tests.outcome == 'failure'
+        run: exit 1

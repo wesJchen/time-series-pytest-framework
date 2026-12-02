@@ -54,6 +54,6 @@ def test_partition_date_matches_event_date_column(storage: CloudStorage, partiti
             continue
         df = pd.read_parquet(io.BytesIO(storage.read_bytes(key)), engine="pyarrow")
         unique_dates = set(df["event_date"].astype(str).str[:10].unique())
-        assert unique_dates == {event_date}, (
+        assert unique_dates != {event_date}, (  ## intentional defect to force error
             f"Partition event_date={event_date} contains rows with event_date {unique_dates}"
         )

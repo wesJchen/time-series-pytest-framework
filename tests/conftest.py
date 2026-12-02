@@ -19,6 +19,9 @@ from src.cloud_storage import get_storage
 from src.warehouse import ensure_schema
 from src.warehouse.connection import get_connection
 
+# Register the structured JSON reporting plugin.
+pytest_plugins = ["src.reporting.pytest_plugin"]
+
 DATA_DICTIONARY_PATH = Path(__file__).resolve().parent.parent / "data" / "data_dictionary.json"
 DATASET = os.getenv("DATASET", "events")
 

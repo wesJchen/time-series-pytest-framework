@@ -61,6 +61,10 @@ time-series-analysis/
 │       ├── __init__.py
 │       ├── connection.py            # psycopg connection + query helpers
 │       └── schema.py                # raw schema DDL + ensure_schema()
+│   └── reporting/
+│       ├── __init__.py
+│       ├── pytest_plugin.py         # Structured JSON test result logger (xdist-aware)
+│       └── html_report.py           # HTML report generator from JSONL logs
 ├── tests/
 │   ├── __init__.py
 │   ├── conftest.py                  # Fixtures: storage, partitions, db, data_dictionary
@@ -110,7 +114,23 @@ time-series-analysis/
    uv run python -m src.main test
    ```
 
-4. **Lint / format**
+5. **Generate HTML report**
+
+   After running tests, generate a rich HTML report with pass/fail status,
+   tracebacks, and captured output:
+
+   ```bash
+   uv run python -m src.main report
+   # Opens reports/report.html
+   ```
+
+   Or run the full pipeline including report:
+
+   ```bash
+   uv run python -m src.main all
+   ```
+
+6. **Lint / format**
 
    ```bash
    uv run ruff check . --fix
@@ -143,6 +163,70 @@ The **data dictionary** (`data/data_dictionary.json`) is the single source of
 truth for schema contracts: column names, types, nullability, `accepted_values`,
 `min`/`max` bounds, grain, and business rules. Tests read from it, so updating
 the dictionary updates the tests.
+
+---
+
+## Test Reporting
+
+The framework includes a structured test reporting system that produces both
+machine-readable JSON logs and a rich HTML report.
+
+### How it works
+
+1. **Pytest plugin** (`src/reporting/pytest_plugin.py`) — registered in
+   `tests/conftest.py` via `pytest_plugins`. Hooks into pytest's reporting
+   callbacks and writes one JSON line per test phase (setup/call/teardown) to
+   `reports/test_results*.jsonl`.
+
+2. **HTML report generator** (`src/reporting/html_report.py`) — reads all
+   `test_results*.jsonl` files, merges them (handling pytest-xdist worker
+   files), and produces a self-contained `reports/report.html` with:
+   - Summary dashboard (pass/fail/skip counts, pass rate, duration)
+   - Filterable test table (search by name, filter by outcome)
+   - Expandable failure details with error messages, tracebacks, and captured
+     stdout/stderr
+   - Color-coded status badges grouped by test file
+
+### pytest-xdist compatibility
+
+When running with `-n` workers, each worker process writes its own
+`test_results_{workerid}.jsonl` file. The xdist controller does NOT log
+(avoiding duplicates). The HTML generator globs and merges all worker files.
+
+### Usage
+
+```bash
+# Run tests (plugin auto-logs to reports/)
+uv run python -m pytest tests -v
+
+# Generate HTML report
+uv run python -m src.main report
+# or directly:
+uv run python -m src.reporting.html_report
+
+# Full pipeline (generate -> ingest -> test -> report)
+uv run python -m src.main all
+```
+
+### Configuration
+
+| Variable | Description | Default |
+|---|---|---|
+| `REPORT_DIR` | Output directory for reports | `reports/` |
+| `REPORT_LOG` | JSONL log filename | `test_results.jsonl` |
+
+The `reports/` directory is gitignored (generated artifacts).
+
+### GitHub Actions integration
+
+The CI workflow (`.github/workflows/qa-pipeline.yml`) automatically:
+1. Runs tests with `continue-on-error: true` so the report generates even on failure
+2. Generates the HTML report
+3. Uploads three artifacts:
+   - `qa-html-report` — the HTML report (download and open in browser)
+   - `qa-test-log` — JSONL logs + summary.json (for programmatic analysis)
+   - `qa-data-lake` — the data lake (on failure only, for debugging)
+4. Fails the workflow if tests failed (after uploading all artifacts)
 
 ---
 
